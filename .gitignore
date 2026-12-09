@@ -39,16 +39,24 @@ Thumbs.db
 runs/**/*.cache
 dataset/**/*.cache
 archive/**/*.cache
+experiments/**/*.cache
 
 # Temporary & Curation Workspaces
+archive/01_legacy_truck_presence/data/
+archive/01_legacy_truck_presence/dataset/
+!archive/01_legacy_truck_presence/dataset/data.yaml
+archive/01_legacy_truck_presence/runs/
 archive/02_curation_pool_767/
+archive/03_v1_dataset_backup/
+archive/05_runs_archive/
 dataset_curated/
-dataset/
-!dataset/data.yaml
+experiments/*/dataset/*
+!experiments/*/dataset/data.yaml
+!experiments/*/dataset/split_manifest.json
+!experiments/*/dataset/README.md
 
 # Runs temporary outputs (keep charts and csv summaries only)
-runs/**/*.pt
-runs/archive/
-runs/eval_test/*.jpg
-runs/eval_overhead/*.jpg
-runs/detect/*.jpg
+experiments/*/runs/**/*.pt
+experiments/*/runs/eval_test/*.jpg
+experiments/*/runs/eval_overhead/*.jpg
+experiments/*/runs/detect/*.jpg

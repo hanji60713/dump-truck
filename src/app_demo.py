@@ -12,6 +12,7 @@
 =============================================================================
 """
 
+import io
 import os
 import sys
 import time
@@ -22,25 +23,37 @@ import numpy as np
 from flask import Flask, request, jsonify, render_template_string
 from ultralytics import YOLO
 
+if sys.platform == "win32":
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
+
 app = Flask(__name__)
 
-# 模型權重路徑
-WEIGHTS_CANDIDATES = [
-    Path("weights/best.pt").resolve(),
-    Path("weights/archive/best_tarp_v2.pt").resolve(),
-    Path("runs/train/weights/best.pt").resolve(),
-]
-WEIGHTS_PATH = next((p for p in WEIGHTS_CANDIDATES if p.exists()), WEIGHTS_CANDIDATES[0])
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-print(f"[DEMO] Loading model from: {WEIGHTS_PATH}")
-model = YOLO(str(WEIGHTS_PATH))
+# 雙版本模型權重路徑（自動載入 V1 與 V2 供即時切換對比）
+VERSION_WEIGHTS = {
+    "v2": PROJECT_ROOT / "experiments" / "v2_split_before_aug" / "weights" / "best.pt",
+    "v1": PROJECT_ROOT / "experiments" / "v1_aug_before_split" / "weights" / "best.pt",
+}
+MODELS = {}
+for ver_key, w_path in VERSION_WEIGHTS.items():
+    if w_path.exists():
+        print(f"[DEMO] Loading {ver_key.upper()} model from: {w_path}")
+        MODELS[ver_key] = YOLO(str(w_path))
+
+if not MODELS:
+    raise FileNotFoundError("找不到任何 V1 或 V2 模型權重檔！")
+
+DEFAULT_VERSION = "v2" if "v2" in MODELS else "v1"
 
 # 測試用範例圖片路徑
+V1_DATASET = PROJECT_ROOT / "experiments" / "v1_aug_before_split" / "dataset"
 SAMPLE_FILES = {
-    "covered": Path("dataset/test/images/17-OT_jpg.rf.841938541284d9b4a89e361079660515.jpg").resolve(),
-    "uncovered": Path("dataset/test/images/05-NT_jpg.rf.77c7e59f483774471f4c7c16f49a8ab5.jpg").resolve(),
-    "real_uncovered": Path("dataset/raw_overhead_57/-1-_png.rf.d5ee89bc015442bdd7019b0f1da86581.jpg").resolve(),
-    "real_covered": Path("dataset/raw_overhead_57/frame_000010_jpg.rf.a065d129db9d8f38fc647e8ad4640d90.jpg").resolve(),
+    "covered": (V1_DATASET / "test" / "images" / "17-OT_jpg.rf.841938541284d9b4a89e361079660515.jpg").resolve(),
+    "uncovered": (V1_DATASET / "test" / "images" / "05-NT_jpg.rf.77c7e59f483774471f4c7c16f49a8ab5.jpg").resolve(),
+    "real_uncovered": (V1_DATASET / "raw_overhead_57" / "-1-_png.rf.d5ee89bc015442bdd7019b0f1da86581.jpg").resolve(),
+    "real_covered": (V1_DATASET / "raw_overhead_57" / "frame_000010_jpg.rf.a065d129db9d8f38fc647e8ad4640d90.jpg").resolve(),
 }
 
 HTML_TEMPLATE = """
@@ -475,6 +488,15 @@ HTML_TEMPLATE = """
             <h2>⚙️ 推論設定</h2>
             <div class="setting-item">
                 <div class="setting-header">
+                    <span>選擇對比模型版本</span>
+                </div>
+                <select id="modelVersion" style="background:rgba(255,255,255,0.06); color:#f3f4f6; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:8px 10px; font-size:0.86rem;">
+                    <option value="v2" selected>V2：先分割後增強（無洩漏新版）</option>
+                    <option value="v1">V1：先增強後分割（原版方案）</option>
+                </select>
+            </div>
+            <div class="setting-item">
+                <div class="setting-header">
                     <span>信心度門檻 (Confidence)</span>
                     <span class="setting-val" id="confVal">0.30</span>
                 </div>
@@ -605,6 +627,7 @@ HTML_TEMPLATE = """
             const formData = new FormData();
             formData.append('image', currentImageBlob);
             formData.append('conf', document.getElementById('confSlider').value);
+            formData.append('version', document.getElementById('modelVersion').value);
 
             try {
                 const res = await fetch('/predict', {
@@ -676,6 +699,9 @@ def predict():
 
     file = request.files["image"]
     conf = float(request.form.get("conf", 0.30))
+    req_ver = request.form.get("version", DEFAULT_VERSION)
+    active_ver = req_ver if req_ver in MODELS else DEFAULT_VERSION
+    active_model = MODELS[active_ver]
 
     img_bytes = file.read()
     nparr = np.frombuffer(img_bytes, np.uint8)
@@ -685,7 +711,7 @@ def predict():
         return jsonify({"error": "Failed to decode image"}), 400
 
     t_start = time.time()
-    results = model.predict(source=img, conf=conf, device=0, verbose=False)
+    results = active_model.predict(source=img, conf=conf, device=0, verbose=False)
     t_latency = (time.time() - t_start) * 1000.0
 
     res = results[0]
@@ -748,6 +774,6 @@ def predict():
 
 if __name__ == "__main__":
     print("=" * 68)
-    print(" 🚀 Starting Web DEMO Server on http://127.0.0.1:5000")
+    print(" [DEMO] Starting Web DEMO Server on http://127.0.0.1:5000")
     print("=" * 68)
     app.run(host="127.0.0.1", port=5000, debug=False)

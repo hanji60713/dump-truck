@@ -1,0 +1,7 @@
+path: C:/Users/USER/Desktop/dump-truck-tarp/experiments/v2_split_before_aug/dataset
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 2
+names: ['covered', 'uncovered']

@@ -1,0 +1,93 @@
+{
+  "v1_leakage_audit": {
+    "v1_valid_leaked_count": 484,
+    "v1_valid_total": 546,
+    "v1_valid_leaked_pct": 88.6,
+    "v1_test_leaked_count": 245,
+    "v1_test_total": 268,
+    "v1_test_leaked_pct": 91.4
+  },
+  "v1_on_v1_val": {
+    "precision": 87.9,
+    "recall": 91.0,
+    "map50": 95.36,
+    "map50_95": 73.41,
+    "covered_ap50": 97.18,
+    "uncovered_ap50": 93.54,
+    "covered_ap50_95": 77.06,
+    "uncovered_ap50_95": 69.77
+  },
+  "v2_on_v2_val": {
+    "precision": 80.31,
+    "recall": 63.41,
+    "map50": 71.42,
+    "map50_95": 40.89,
+    "covered_ap50": 75.3,
+    "uncovered_ap50": 67.54,
+    "covered_ap50_95": 47.84,
+    "uncovered_ap50_95": 33.95
+  },
+  "v1_on_v2_test_note_v1_saw_some": {
+    "precision": 94.77,
+    "recall": 88.87,
+    "map50": 94.16,
+    "map50_95": 72.57,
+    "covered_ap50": 94.4,
+    "uncovered_ap50": 93.92,
+    "covered_ap50_95": 75.88,
+    "uncovered_ap50_95": 69.26
+  },
+  "v2_on_v2_test_strict_unseen": {
+    "precision": 67.06,
+    "recall": 64.13,
+    "map50": 67.46,
+    "map50_95": 39.28,
+    "covered_ap50": 74.85,
+    "uncovered_ap50": 60.07,
+    "covered_ap50_95": 43.87,
+    "uncovered_ap50_95": 34.7
+  },
+  "v2_dataset_summary": {
+    "total_unique_originals": 822,
+    "train_originals": 577,
+    "train_after_3x_aug": 1731,
+    "valid_pure_originals": 164,
+    "test_pure_originals": 81,
+    "total_dataset_images": 1976,
+    "breakdown_by_split": {
+      "train": {
+        "sources": {
+          "pool_767": 537,
+          "raw_overhead_55": 40
+        },
+        "classes": {
+          "both": 31,
+          "covered": 257,
+          "uncovered": 289
+        }
+      },
+      "valid": {
+        "sources": {
+          "pool_767": 154,
+          "raw_overhead_55": 10
+        },
+        "classes": {
+          "both": 9,
+          "covered": 72,
+          "uncovered": 83
+        }
+      },
+      "test": {
+        "sources": {
+          "pool_767": 76,
+          "raw_overhead_55": 5
+        },
+        "classes": {
+          "both": 4,
+          "covered": 36,
+          "uncovered": 41
+        }
+      }
+    }
+  }
+}

@@ -24,7 +24,7 @@
 
 * **訓練資料量**：2,731 張影像（Train: 1,917 張 / Val: 546 張 / Test: 268 張）
 * **單張推論延遲**：約 **1.5 毫秒**（~660 FPS 極高即時性）
-* **核心權重**：[`weights/best_tarp_v2.pt`](weights/best_tarp_v2.pt)
+* **核心權重**：[`weights/best.pt`](weights/best.pt)
 
 | 評估類別 | 實例數 (Instances) | 精確率 (Precision) | 召回率 (Recall) | **mAP@50 (核心指標)** | mAP@50-95 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -45,32 +45,29 @@
 
 ---
 
-## 📁 專案目錄結構 (已全面整合優化：單一主線 + 完整封存)
+## 📁 專案目錄結構 (雙版本對照架構：V1 先增強後分割 vs V2 先分割後增強)
 
 ```text
 dump-truck-tarp/
-├── dataset/                          # 統一為單一標準資料集 (2,731 張完整資料)
-│   ├── train/ & valid/ & test/       # 嚴格分層抽樣 (Stratified Split)
-│   ├── raw_overhead_57/              # 57 張真實路況原始檔案持久備份
-│   └── data.yaml                     # 資料集標準設定檔
-├── weights/                          # 核心模型權重
-│   ├── best.pt                       # 🔥 唯一主力模型 (現役 V2, mAP50=95.3%)
-│   └── archive/                      # 過程權重歸檔 (best_tarp_v1.pt, yolo26n.pt 等)
-├── src/                              # 精簡清晰的主線工作流
-│   ├── train.py                      # 一鍵訓練 / 微調最新模型
-│   ├── detect.py                     # 一鍵推論判定與 CSV 報表導出
-│   ├── app_demo.py                   # Web 視覺化即時展示系統 (Flask)
-│   └── tools/                        # 輔助與挑圖工具 (extract_unique_767, build_dataset)
-├── runs/                             # 實驗與檢測結果 (層級化收納)
-│   ├── train/                        # 現役最優模型訓練日誌、曲線圖與混淆矩陣
-│   ├── eval_test/                    # 測試集推論成果圖與 CSV 報表
-│   ├── eval_overhead/                # 57 張真實俯視路況成果圖與 CSV 報表
-│   └── archive/                      # 舊版歷程結果封存
-├── archive/                          # 📦 完整保留所有歷史研發歷程 (中繼過程全數保留)
-│   ├── 01_legacy_truck_presence/     # 第一階段：卡車存在性判定 (線圈與舊模型)
-│   ├── 02_curation_pool_767/         # 767 張基底去重篩選池
-│   ├── 03_v1_dataset_backup/         # V1 早期獨立資料集備份
-│   └── history_scripts/              # 歷史演進腳本 (01, 02, 03, 06, 07 階段腳本)
+├── experiments/                      # ⭐ 雙版本獨立實驗區（結構完全對稱，方便日後對比）
+│   ├── v1_aug_before_split/          # 【第一版】先增強後分割（Roboflow 3x 增強後切分，2,731 張）
+│   │   ├── dataset/                  # 第一版資料集與 data.yaml（含 raw_overhead_57）
+│   │   ├── weights/best.pt           # 第一版權重（帳面 mAP50=95.3%，含跨集合增強重疊）
+│   │   └── runs/                     # train/, eval_test/, eval_overhead/
+│   ├── v2_split_before_aug/          # 【第二版】先分割後增強（822 張原圖先 70/20/10 分割，僅增強 Train）
+│   │   ├── dataset/                  # 第二版無洩漏資料集（Train 1,731 / Val 164 / Test 81 純原圖）
+│   │   ├── weights/best.pt           # 第二版無洩漏權重（從 COCO yolov8n.pt 乾淨訓練）
+│   │   └── runs/                     # train/, eval_test/
+│   ├── V1_VS_V2_COMPARISON.md        # 📊 自動產出的 V1 vs V2 公平對比實驗報告
+│   └── v1_vs_v2_metrics.json         # 對比指標 JSON 原始數據
+├── src/                              # 共用主線程式碼（全面支援 --exp v1 / v2 切換）
+│   ├── build_v2_dataset.py           # 一鍵建立「先分割 ➔ 後增強」無洩漏第二版資料集
+│   ├── train.py                      # 一鍵訓練主程式（預設 --exp v2）
+│   ├── detect.py                     # 一鍵推論與 CSV 報表導出（支援 --exp v1 / v2）
+│   ├── compare_versions.py           # 一鍵執行 V1 vs V2 公平對比並更新報告
+│   ├── app_demo.py                   # Web 視覺化即時展示系統（內建 V1 / V2 下拉即時比對）
+│   └── tools/                        # 輔助與挑圖工具
+├── archive/                          # 📦 完整保留所有歷史研發歷程（01~05 封存）
 ├── pyproject.toml / uv.lock
 └── README.md
 ```
@@ -79,33 +76,43 @@ dump-truck-tarp/
 
 ## 🚀 執行方式
 
-### 1. 執行帆布合規性推論判定 (`src/detect.py`)
+### 1. 建立第二版「先分割後增強」資料集 (`src/build_v2_dataset.py`)
 ```bash
-# 批次判定指定資料夾內的圖片 (預設自動調用 weights/best.pt)
-.venv\Scripts\python.exe src/detect.py --input <圖片資料夾路徑> --output_dir runs/detect --device 0
-
-# 測試預設測試集
-.venv\Scripts\python.exe src/detect.py --input dataset/test/images --output_dir runs/eval_test --device 0
-
-# 測試真實路況 57 張俯視圖
-.venv\Scripts\python.exe src/detect.py --input dataset/raw_overhead_57 --output_dir runs/eval_overhead --device 0
+.venv\Scripts\python.exe src/build_v2_dataset.py
 ```
 
-### 2. 啟動 Web 視覺化互動 DEMO (`src/app_demo.py`)
+### 2. 執行模型訓練 (`src/train.py`)
+```bash
+# 訓練第二版（先分割後增強，預設從 COCO yolov8n.pt 乾淨訓練 50 Epochs）
+.venv\Scripts\python.exe src/train.py --exp v2 --epochs 50
+
+# 如需重訓第一版
+.venv\Scripts\python.exe src/train.py --exp v1
+```
+
+### 3. 執行帆布合規性推論判定 (`src/detect.py`)
+```bash
+# 使用第二版模型測試第二版純原圖測試集
+.venv\Scripts\python.exe src/detect.py --exp v2 --device 0
+
+# 使用第一版模型推論指定目錄
+.venv\Scripts\python.exe src/detect.py --exp v1 --input <圖片資料夾路徑> --device 0
+```
+
+### 4. 一鍵執行 V1 vs V2 公平對比 (`src/compare_versions.py`)
+```bash
+.venv\Scripts\python.exe src/compare_versions.py
+```
+
+### 5. 啟動 Web 視覺化互動 DEMO (`src/app_demo.py`)
 ```bash
 .venv\Scripts\python.exe src/app_demo.py
 ```
-* 開啟瀏覽器訪問 `http://127.0.0.1:5000` 即可拖曳圖片或使用範例進行即時合規判定（系統自動優先調用 `weights/best.pt`）。
-
-### 3. 一鍵重新微調/訓練模型 (`src/train.py`)
-```bash
-.venv\Scripts\python.exe src/train.py
-```
-* 自動調用 NVIDIA RTX 4060 GPU，基於 `dataset/data.yaml` 進行訓練，並自動更新產出 `weights/best.pt`。
+* 開啟瀏覽器訪問 `http://127.0.0.1:5000`，可在左側選單直接切換 **V2（先分割後增強）** 與 **V1（先增強後分割）** 即時比對同一張圖片的判定結果。
 
 ---
 
 ## 📝 專案說明與重構歷程
 完整指標對照、目錄整理與腳本序號細節，請參閱：
 * [專案現況與進度完整說明報告 (PROJECT_STATUS.md)](PROJECT_STATUS.md)
-* [專案重構記錄 (REFACTORING_LOG.md)](REFACTORING_LOG.md)
+* [專案重構記錄 (archive/REFACTORING_LOG.md)](archive/REFACTORING_LOG.md)
