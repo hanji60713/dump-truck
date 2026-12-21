@@ -1,73 +1,61 @@
-# 卡車車斗帆布覆蓋合規性判定專案 (Dump Truck Tarp Coverage Detection)
+# 砂石車車斗帆布覆蓋辨識系統 (Dump Truck Tarp Coverage Detection)
 
-本專案專注於利用 **YOLOv8 深度學習神經網絡**，針對道路與路口監視器影像，即時精準判定**砂石車/卡車車斗上方「帆布是否有蓋好」**。
-
-> 📄 **專案完整進度報告**：請參閱 [專案現況與進度完整說明報告 (PROJECT_STATUS.md)](PROJECT_STATUS.md) 查閱完整 V1/V2 Benchmark、真實俯視樣本評估數據與架構全覽。
+本專案利用 **YOLOv8n** 物件偵測模型，針對高角度俯視與多視角卡車影像，定位**砂石車／卡車車斗**並判斷上方**「帆布是否覆蓋完整」**，並提供簡易的 Flask Web 圖片檢測介面，供使用者上傳圖片進行 V1／V2 模型比對與人員複核。
 
 ---
 
 ## 🎯 核心辨識類別 (Class Definitions)
 
-模型直接針對車斗區域框選並分類為兩大合規狀態：
+原始開源資料集的 4 個細分類別已統一收斂為 2 大核心狀態（共 1,070 個原始車斗標註）：
 
-| 類別 ID | 類別名稱 | 意義說明 | 畫面標註邊框 | 狀態判決 |
+| 類別 ID | 類別名稱 | 意義說明 | 畫面標註邊框 | 系統判定 |
 | :---: | :--- | :--- | :---: | :---: |
-| **`0`** | **`covered`** | 帆布完整覆蓋車斗（含正常裝載與超載有蓋） | 🟢 綠色框 | **[COMPLIANT] 合格** |
-| **`1`** | **`uncovered`** | 車斗裸露、未蓋帆布、砂石土石外露（違規） | 🔴 紅色框 | **[VIOLATION] 違規** |
+| **`0`** | **`covered`** | 帆布覆蓋完整（含正常裝載與超載有蓋） | 🟢 綠色框 | **[COMPLIANT] 合格** |
+| **`1`** | **`uncovered`** | 帆布覆蓋不完全或未蓋帆布、砂石外露 | 🔴 紅色框 | **[VIOLATION] 違規** |
 
 ---
 
-## 📊 模型訓練成果與指標 (NVIDIA RTX 4060 GPU 加速)
+## 📊 V1 vs V2 實驗對照與模型表現
 
-### 🌟 V2 最新模型 (Domain Fine-Tuning 領域融合微調)
-融合原資料集與 57 張真實台灣路況俯視圖進行分層抽樣微調，**mAP@50 飆升至 95.3%**：
+V1 與 V2 共用相同的 **822 張去重純原圖**（Roboflow 開源卡車圖庫 767 張 ＋ 高角度俯視實拍影像 55 張），核心差異在於 **資料增強與分割的順序**：
 
-* **訓練資料量**：2,731 張影像（Train: 1,917 張 / Val: 546 張 / Test: 268 張）
-* **單張推論延遲**：約 **1.5 毫秒**（~660 FPS 極高即時性）
-* **核心權重**：[`weights/best.pt`](weights/best.pt)
+| 比較項目 | V1（先增強 ➔ 後分割） | V2（先分割 ➔ 後增強，零洩漏） |
+| :--- | :---: | :---: |
+| **建集流程** | 全體 3x 增強後隨機切分 | 822 張先分組與 70/20/10 切分，僅 Train 做 3x 增強 |
+| **資料集規模** | 2,731 張（Train 1,917 / Val 546 / Test 268） | 1,976 張（Train 1,731 / Val 164 / Test 81） |
+| **驗證集同源洩漏率** | 88.6%（484 / 546） | **0.0%**（純原圖） |
+| **訓練設定** | 25 Epochs（沿用舊權重微調，預設 `erasing=0.4`） | 50 Epochs（從 `yolov8n.pt` 乾淨重訓，`erasing=0.0`，`close_mosaic=10`，取第 39 輪最佳權重） |
+| **Val Precision** | 87.90% | 80.31% |
+| **Val Recall** | 91.00% | 63.41% |
+| **Val mAP@50** | 95.36%（含跨集洩漏虛高） | **71.42%**（零洩漏真實表現） |
+| **Val mAP@50-95** | 73.41% | 40.89% |
+| **Test mAP@50（81 張純原圖）** | — | **67.46%**（+TTA: 68.80%） |
+| **高角度俯視盲測（15 張未見原圖）** | — | **車斗檢出率 100%（15/15）、判定準確率 93.3%（14/15）** |
 
-| 評估類別 | 實例數 (Instances) | 精確率 (Precision) | 召回率 (Recall) | **mAP@50 (核心指標)** | mAP@50-95 |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **總體平均 (All V2)** | **687** | **87.9%** (+2.9%) | **91.0%** (+4.6%) | **🔥 95.3% (+3.1%)** | **73.4% (+4.5%)** |
-| 🟢 **`covered` (帆布蓋好)** | 323 | 88.9% | 94.1% | **🌟 97.2% (+3.3%)** | 77.1% |
-| 🔴 **`uncovered` (未蓋好)** | 364 | 86.9% | 87.9% | **🌟 93.5% (+3.0%)** | 69.7% |
-
-<details>
-<summary>點擊展開：查看 V1 基準模型表現 (mAP@50: 92.2%)</summary>
-
-| 評估類別 | 實例數 (Instances) | 精確率 (Precision) | 召回率 (Recall) | mAP@50 | mAP@50-95 |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **總體平均 (All V1)** | 676 | 85.0% | 86.4% | 92.2% | 68.9% |
-| 🟢 `covered` | 322 | 85.8% | 89.8% | 93.9% | 73.2% |
-| 🔴 `uncovered` | 354 | 84.1% | 83.1% | 90.5% | 64.6% |
-
-</details>
+* **單張推論速度**：約 **1.5 ms**（NVIDIA RTX 4060，模型大小 6.5 MB）
+* **預設推論門檻**：`conf = 0.30`（搭配人員複核流程，在避免漏抓違規車與控制誤報之間取得平衡）
+* 詳細對比數據請見 [experiments/V1_VS_V2_COMPARISON.md](experiments/V1_VS_V2_COMPARISON.md) 與實測對比圖 [v1_vs_v2_visual_proof/](v1_vs_v2_visual_proof/)。
 
 ---
 
-## 📁 專案目錄結構 (雙版本對照架構：V1 先增強後分割 vs V2 先分割後增強)
+## 📁 專案目錄結構
 
 ```text
 dump-truck-tarp/
-├── experiments/                      # ⭐ 雙版本獨立實驗區（結構完全對稱，方便日後對比）
-│   ├── v1_aug_before_split/          # 【第一版】先增強後分割（Roboflow 3x 增強後切分，2,731 張）
-│   │   ├── dataset/                  # 第一版資料集與 data.yaml（含 raw_overhead_57）
-│   │   ├── weights/best.pt           # 第一版權重（帳面 mAP50=95.3%，含跨集合增強重疊）
-│   │   └── runs/                     # train/, eval_test/, eval_overhead/
-│   ├── v2_split_before_aug/          # 【第二版】先分割後增強（822 張原圖先 70/20/10 分割，僅增強 Train）
-│   │   ├── dataset/                  # 第二版無洩漏資料集（Train 1,731 / Val 164 / Test 81 純原圖）
-│   │   ├── weights/best.pt           # 第二版無洩漏權重（從 COCO yolov8n.pt 乾淨訓練）
-│   │   └── runs/                     # train/, eval_test/
-│   ├── V1_VS_V2_COMPARISON.md        # 📊 自動產出的 V1 vs V2 公平對比實驗報告
-│   └── v1_vs_v2_metrics.json         # 對比指標 JSON 原始數據
-├── src/                              # 共用主線程式碼（全面支援 --exp v1 / v2 切換）
-│   ├── build_v2_dataset.py           # 一鍵建立「先分割 ➔ 後增強」無洩漏第二版資料集
-│   ├── train.py                      # 一鍵訓練主程式（預設 --exp v2）
-│   ├── detect.py                     # 一鍵推論與 CSV 報表導出（支援 --exp v1 / v2）
-│   ├── compare_versions.py           # 一鍵執行 V1 vs V2 公平對比並更新報告
-│   ├── app_demo.py                   # Web 視覺化即時展示系統（內建 V1 / V2 下拉即時比對）
-│   └── tools/                        # 輔助與挑圖工具
-├── archive/                          # 📦 完整保留所有歷史研發歷程（01~05 封存）
+├── experiments/                      # 雙版本對照實驗區（V1 vs V2）
+│   ├── v1_aug_before_split/          # 【第一版】先增強後分割（2,731 張）
+│   ├── v2_split_before_aug/          # 【第二版】先分割後增強（1,976 張，零洩漏）
+│   ├── V1_VS_V2_COMPARISON.md        # V1 vs V2 對比實驗報告
+│   └── v1_vs_v2_metrics.json         # 對比指標 JSON 數據
+├── src/                              # 主線程式碼（支援 --exp v1 / v2 切換）
+│   ├── build_v2_dataset.py           # 建立「先分割 ➔ 後增強」無洩漏 V2 資料集
+│   ├── train.py                      # 模型訓練主程式（預設 --exp v2）
+│   ├── detect.py                     # 批次推論與 CSV 報表導出
+│   ├── compare_versions.py           # 執行 V1 vs V2 對比並更新報告
+│   ├── app_demo.py                   # Flask Web 圖片檢測展示系統（支援 V1 / V2 切換）
+│   └── tools/                        # 輔助與資料篩選工具
+├── v1_vs_v2_visual_proof/            # V1 vs V2 同圖實測對比圖片
+├── archive/                          # 早期版本與開發封存紀錄
 ├── pyproject.toml / uv.lock
 └── README.md
 ```
@@ -76,43 +64,36 @@ dump-truck-tarp/
 
 ## 🚀 執行方式
 
-### 1. 建立第二版「先分割後增強」資料集 (`src/build_v2_dataset.py`)
+### 1. 建立 V2「先分割後增強」資料集
 ```bash
 .venv\Scripts\python.exe src/build_v2_dataset.py
 ```
 
-### 2. 執行模型訓練 (`src/train.py`)
+### 2. 執行模型訓練
 ```bash
-# 訓練第二版（先分割後增強，預設從 COCO yolov8n.pt 乾淨訓練 50 Epochs）
+# 訓練 V2（預設從 yolov8n.pt 乾淨訓練 50 Epochs）
 .venv\Scripts\python.exe src/train.py --exp v2 --epochs 50
 
-# 如需重訓第一版
+# 如需重訓 V1
 .venv\Scripts\python.exe src/train.py --exp v1
 ```
 
-### 3. 執行帆布合規性推論判定 (`src/detect.py`)
+### 3. 執行圖片批次推論
 ```bash
-# 使用第二版模型測試第二版純原圖測試集
+# 使用 V2 模型測試純原圖測試集
 .venv\Scripts\python.exe src/detect.py --exp v2 --device 0
 
-# 使用第一版模型推論指定目錄
-.venv\Scripts\python.exe src/detect.py --exp v1 --input <圖片資料夾路徑> --device 0
+# 指定圖片資料夾推論
+.venv\Scripts\python.exe src/detect.py --exp v2 --input <圖片資料夾路徑> --device 0
 ```
 
-### 4. 一鍵執行 V1 vs V2 公平對比 (`src/compare_versions.py`)
+### 4. 執行 V1 vs V2 對比評估
 ```bash
 .venv\Scripts\python.exe src/compare_versions.py
 ```
 
-### 5. 啟動 Web 視覺化互動 DEMO (`src/app_demo.py`)
+### 5. 啟動 Web 圖片檢測展示網站
 ```bash
 .venv\Scripts\python.exe src/app_demo.py
 ```
-* 開啟瀏覽器訪問 `http://127.0.0.1:5000`，可在左側選單直接切換 **V2（先分割後增強）** 與 **V1（先增強後分割）** 即時比對同一張圖片的判定結果。
-
----
-
-## 📝 專案說明與重構歷程
-完整指標對照、目錄整理與腳本序號細節，請參閱：
-* [專案現況與進度完整說明報告 (PROJECT_STATUS.md)](PROJECT_STATUS.md)
-* [專案重構記錄 (archive/REFACTORING_LOG.md)](archive/REFACTORING_LOG.md)
+開啟瀏覽器訪問 `http://127.0.0.1:5000`，即可上傳圖片或點選快速範例（A：帆布覆蓋不完全／B：帆布覆蓋完整），切換 V1／V2 模型與調整信心度門檻查看判定結果。

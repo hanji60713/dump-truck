@@ -448,7 +448,7 @@ HTML_TEMPLATE = """
     <header>
         <div class="header-title">
             <h1>🚛 砂石車/卡車車斗帆布覆蓋合規性即時判定系統</h1>
-            <span class="model-badge">YOLOv8 Tarp V2 (mAP50=95.3%)</span>
+            <span class="model-badge">YOLOv8n Tarp (V1 / V2)</span>
             <span class="gpu-badge">RTX 4060 GPU 加速</span>
         </div>
     </header>
@@ -468,20 +468,12 @@ HTML_TEMPLATE = """
             <h2>⚡ 快速範例測試</h2>
             <div class="sample-buttons">
                 <button class="sample-btn" onclick="loadSample('real_uncovered')">
-                    <span>台灣路況 A：路口俯視裸露違規</span>
-                    <span class="sample-tag-uncovered">真實違規</span>
+                    <span>範例 A：帆布覆蓋不完全</span>
+                    <span class="sample-tag-uncovered">違規</span>
                 </button>
                 <button class="sample-btn" onclick="loadSample('real_covered')">
-                    <span>台灣路況 B：路口俯視帆布有蓋</span>
-                    <span class="sample-tag-covered">真實合格</span>
-                </button>
-                <button class="sample-btn" onclick="loadSample('uncovered')">
-                    <span>基準範例 C：車斗砂石裸露違規</span>
-                    <span class="sample-tag-uncovered">Uncovered</span>
-                </button>
-                <button class="sample-btn" onclick="loadSample('covered')">
-                    <span>基準範例 D：帆布完整覆蓋卡車</span>
-                    <span class="sample-tag-covered">Covered</span>
+                    <span>範例 B：帆布覆蓋完整</span>
+                    <span class="sample-tag-covered">合格</span>
                 </button>
             </div>
 

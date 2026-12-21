@@ -60,3 +60,6 @@ experiments/*/runs/**/*.pt
 experiments/*/runs/eval_test/*.jpg
 experiments/*/runs/eval_overhead/*.jpg
 experiments/*/runs/detect/*.jpg
+
+# Local written reports (keep locally, do not push large binary docx/pdf)
+report_output/
